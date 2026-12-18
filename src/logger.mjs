@@ -1,14 +1,18 @@
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { RUNS_DIR } from "./config.mjs";
+import { LOGS_DIR, RUNS_DIR } from "./config.mjs";
 
 export class RunLogger {
   constructor(runId, options = {}) {
     this.runId = String(runId || `run_${Date.now()}`).replace(/[^a-zA-Z0-9_-]/g, "_");
     this.runsDir = options.runsDir || RUNS_DIR;
+    this.logsDir = options.logsDir || LOGS_DIR;
     mkdirSync(this.runsDir, { recursive: true });
+    mkdirSync(this.logsDir, { recursive: true });
     const timestamp = new Date().toISOString().replace(/[:.]/g, "-");
-    this.logFile = join(this.runsDir, `${timestamp}_${this.runId}.jsonl`);
+    const fileName = `${timestamp}_${this.runId}.jsonl`;
+    this.logFile = join(this.runsDir, fileName);
+    this.committedLogFile = join(this.logsDir, fileName);
   }
 
   log(event, data = {}) {
@@ -18,11 +22,17 @@ export class RunLogger {
       event,
       ...data
     };
-    appendFileSync(this.logFile, `${JSON.stringify(entry)}\n`, "utf8");
+    const line = `${JSON.stringify(entry)}\n`;
+    appendFileSync(this.logFile, line, "utf8");
+    appendFileSync(this.committedLogFile, line, "utf8");
     return entry;
   }
 
   getLogPath() {
     return this.logFile;
+  }
+
+  getCommittedLogPath() {
+    return this.committedLogFile;
   }
 }

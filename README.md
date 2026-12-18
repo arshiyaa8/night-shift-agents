@@ -1,42 +1,54 @@
 # Night Shift Agents
 
-A small Omega team handles a recurring developer chore overnight: **review incoming research items, rank them by priority, and prepare a concise executive digest**. The Research Analyst triages the inbox; the Digest Synthesizer reads the analyst's persisted findings and writes the report. The initial inbox is a local JSON file so the project runs without credentials or network access.
+Two Gemini-backed Omega agents triage new open issues in a GitHub repository:
+
+1. **GitHub Issue Classifier** reads the issue and applies exactly one label: `bug`, `feature`, `question`, or `docs`.
+2. **Triage Comment Writer** posts a short comment explaining the selected label.
+
+The workflow handles one issue at a time. Omega saves an atomic checkpoint after every workflow step, including every issue. On restart, completed steps are retained and an interrupted issue resumes from its last checkpoint. A comment marker prevents duplicate comments if a process stops after GitHub accepted a comment but before Omega saved the next checkpoint.
 
 ## Setup
 
 Requires Node.js 22.18 or newer.
 
-```sh
+```powershell
 npm install
+Copy-Item .env.example .env
 ```
 
-Optionally copy `.env.example` to `.env` (PowerShell: `Copy-Item .env.example .env`).
+Set these values in `.env`:
 
-Edit `inputs/research-items.json` with the items for your run. The file must contain an `items` array; each entry needs `id`, `title`, `summary`, `category`, `priority` (`high`, `medium`, or `low`), and `source`.
+- `GITHUB_REPOSITORY`: target repository in `owner/repository` format.
+- `GITHUB_TOKEN`: fine-grained GitHub token with **Issues: read and write** permission for the target repository. The token is used to list issues, create/apply category labels, and post comments.
+- `GOOGLE_API_KEY`: Google AI Studio API key. Both agents use Gemini 2.5 Flash through Omega's `google:gemini-2.5-flash` provider. No scripted-model fallback is used.
 
-The default scripted models run offline. To use a live model, set `OMEGA_LIVE_MODEL` in `.env` to a provider spec such as `openai:gpt-4o-mini`, and set the matching provider API key. Live requests are billed by the chosen provider.
+Never commit `.env` or paste credentials into source files.
 
-## Run and schedule
+## Run
 
-```sh
-npm start             # Start a digest, or continue an unfinished checkpoint
-npm run resume        # Resume the saved unfinished checkpoint explicitly
-npm run tick          # Run the daily job when it is due
-npm run demo:crash    # Stop a child process after a checkpoint, then restart/resume
-npm test              # Run the checkpoint recovery and schedule tests
+```powershell
+npm start             # Poll once and triage all new open issues found
+npm run resume        # Resume an interrupted issue, then poll once
+npm run night-shift   # Run a six-hour shift, polling every 15 minutes
+npm test              # Run unit, checkpoint, and GitHub API mock tests
 npm run lint          # ESLint with SonarJS rules
 npm run check         # Tests and lint
 ```
 
-`npm run tick` is intended to be called by a host scheduler (for example, Windows Task Scheduler once per day). The schedule state is stored in `data/schedule.json` and advances only after a successful run. The first tick initializes the schedule clock; `npm start` can be used to run immediately.
+`npm run night-shift` checks immediately, then checks again every 15 minutes until the six-hour shift ends. Its shift window is saved in `data/night-shift.json`; restarting before it ends continues that window. Issues already triaged by this project are recorded in `data/processed-issues.json`. Open pull requests are excluded, and issues already carrying one of the four triage labels are left alone.
 
-## Durability and logs
+The GitHub API requires network access and a token with write permission. If an API request or model call fails, the current poll reports the error and the next night-shift poll retries without marking the issue complete.
 
-- Omega writes a complete checkpoint after each workflow superstep to `checkpoints/checkpoint.json` using a temporary file and atomic rename. Restarting with `npm start` or `npm run resume` calls `AgentWorkflowRunner.resume()` and skips already completed steps.
-- The analyst's findings are shared through Omega Memory during a run. Their full output is also in the workflow checkpoint, so a restarted process can continue even though the in-memory store is recreated.
-- Each run appends timestamped JSONL events—including completed steps, checkpoints, and final status—to its own file under `runs/`. Checkpoint history is kept in `checkpoints/checkpoints.jsonl`.
-- Runtime state and logs are ignored by Git. Back them up if they must survive machine or disk loss.
+## Recovery and run logs
 
-## SonarQube
+- Checkpoints and history: `checkpoints/checkpoint.json` and `checkpoints/checkpoints.jsonl`.
+- Runtime state: `data/` (ignored by Git).
+- Timestamped JSONL run logs: `runs/`.
+- A byte-for-byte copy of each run log: `logs/`. This folder is Git-tracked by design; review issue-related log contents before committing generated logs.
+- If an issue was interrupted, restart with `npm run resume` or `npm run night-shift`. The run log records `stopped at <time>, resumed from issue N`.
 
-`sonar-project.properties` configures the SonarQube project and sources. `npm run lint` applies the SonarJS ESLint rules locally; `npm run check` runs those rules and the recovery tests. Publishing an actual SonarQube/SonarCloud quality-gate result additionally requires a configured scanner, server/project, and credentials in CI.
+The runtime saves checkpoints after individual steps as well as after each completed issue, so a restart can continue mid-issue. Applying an existing label is safe to repeat; the comment marker makes posting the explanatory comment idempotent.
+
+## Quality checks
+
+`npm run check` runs the focused tests and local SonarJS ESLint rules. `sonar-project.properties` configures the SonarCloud project as `arshiyaa8_night-shift-agents` in organization `arshiyaa8`. A published SonarCloud quality-gate result still requires a configured scanner and CI credentials.

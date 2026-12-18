@@ -1,14 +1,13 @@
 {
   "name": "night-shift-agents",
   "version": "1.0.0",
-  "description": "A crash-safe Omega agent team for nightly research triage and digest generation",
+  "description": "Two Gemini-backed Omega agents that label and explain new GitHub issues overnight",
   "type": "module",
   "main": "src/index.mjs",
   "scripts": {
     "start": "node --env-file-if-exists=.env src/index.mjs run",
-    "tick": "node --env-file-if-exists=.env src/index.mjs tick",
     "resume": "node --env-file-if-exists=.env src/index.mjs resume",
-    "demo:crash": "node --env-file-if-exists=.env src/index.mjs crash-demo",
+    "night-shift": "node --env-file-if-exists=.env src/index.mjs night-shift",
     "test": "node --test test/*.test.mjs",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
@@ -20,6 +19,9 @@
   "keywords": [
     "omega",
     "agent-team",
+    "github-issues",
+    "issue-triage",
+    "gemini",
     "crash-safe",
     "scheduled-agent",
     "future-agi"

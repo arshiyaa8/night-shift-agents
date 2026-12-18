@@ -1,132 +1,167 @@
 import { randomUUID } from "node:crypto";
-import { spawn } from "node:child_process";
-import { fileURLToPath } from "node:url";
-import { createAnalystModel, createSynthesizerModel } from "./models.mjs";
-import { checkpointSaver, readSavedCheckpoint } from "./checkpoint.mjs";
+import {
+  createOrResumeNightShift,
+  eligibleOpenIssues,
+  formatResumeMessage,
+  isPollDue,
+  nextPollTime,
+  POLL_INTERVAL_MS
+} from "./night-shift.mjs";
+import { createGithubClient, hasTriageLabel } from "./github.mjs";
+import { createGeminiModel } from "./models.mjs";
+import { readSavedCheckpoint } from "./checkpoint.mjs";
 import { RunLogger } from "./logger.mjs";
-import { createRunner, createWorkflow, InMemoryMemoryStore } from "./workflow.mjs";
-import { ensureDirectories, PROJECT_ROOT } from "./config.mjs";
-import { DAY_MS, isDue, readSchedule, saveSchedule } from "./schedule.mjs";
+import { ensureDirectories } from "./config.mjs";
+import { NIGHT_SHIFT_FILE, markIssueProcessed, readJsonState, readProcessedIssues, writeJsonState } from "./state.mjs";
+import { createIssueWorkflow, createRunner } from "./workflow.mjs";
 
 const command = process.argv[2] || "run";
-const args = process.argv.slice(3);
 
-function isResumable(saved) {
-  return Boolean(saved && saved.checkpoint.phase !== "finished");
+function issueFromCheckpoint(saved) {
+  const issue = saved?.checkpoint?.state?.input?.issue;
+  return Number.isInteger(issue?.number) ? issue : undefined;
 }
 
-async function executeRun(options = {}) {
-  const saved = readSavedCheckpoint();
-  const shouldResume = isResumable(saved);
-  if (options.resumeOnly && !shouldResume) {
-    throw new Error("No unfinished checkpoint is available to resume.");
-  }
-  const checkpoint = shouldResume ? saved.checkpoint : undefined;
-  const runId = checkpoint?.state.input.runId || randomUUID();
+function isUnfinishedTriage(saved) {
+  return Boolean(issueFromCheckpoint(saved) && saved.checkpoint.phase !== "finished");
+}
+
+function getIssueText(issue) {
+  return [
+    `Title: ${issue.title}`,
+    `URL: ${issue.html_url}`,
+    `Body:\n${(issue.body || "(No description provided.)").slice(0, 12000)}`
+  ].join("\n");
+}
+
+async function processIssue(issue, { model, github, shiftId, savedCheckpoint }) {
+  const resume = isUnfinishedTriage(savedCheckpoint) &&
+    issueFromCheckpoint(savedCheckpoint).number === issue.number;
+  const runId = resume
+    ? savedCheckpoint.checkpoint.state.input.runId
+    : `${shiftId}-issue-${issue.number}-${randomUUID()}`;
   const logger = new RunLogger(runId);
-  const memoryStore = new InMemoryMemoryStore();
-  const analystModel = createAnalystModel();
-  const synthesizerModel = createSynthesizerModel();
-  const workflow = createWorkflow(analystModel, synthesizerModel);
-
-  logger.log(shouldResume ? "workflow.resuming" : "workflow.started", {
-    ...(shouldResume
-      ? { workflowRunId: saved.workflowRunId, nextNodeIds: checkpoint.nextNodeIds }
-      : {})
-  });
-
-  const initialCompletedNodeIds = checkpoint?.completedNodeIds || [];
-  let onEvent;
-  if (options.crashAfterNode) {
-    const saveCheckpoint = checkpointSaver(undefined, logger, initialCompletedNodeIds);
-    onEvent = (event) => {
-      saveCheckpoint(event);
-      if (
-        event.kind === "workflow.checkpointed" &&
-        event.checkpoint.completedNodeIds.includes(options.crashAfterNode)
-      ) {
-        logger.log("workflow.interrupted", {
-          nodeId: options.crashAfterNode,
-          workflowRunId: event.workflowRunId
-        });
-        process.exit(75);
-      }
-    };
+  const message = resume
+    ? formatResumeMessage(savedCheckpoint.timestamp, issue.number)
+    : undefined;
+  if (message) {
+    console.log(message);
+    logger.log("workflow.resumed", { issueNumber: issue.number, message });
+  } else {
+    logger.log("issue.started", { issueNumber: issue.number, title: issue.title });
   }
 
-  const runner = createRunner(memoryStore, analystModel, synthesizerModel, logger, {
-    initialCompletedNodeIds,
-    onEvent
+  const workflow = createIssueWorkflow(model, github);
+  const runner = createRunner(model, github, logger, {
+    initialCompletedNodeIds: resume ? savedCheckpoint.checkpoint.completedNodeIds : []
   });
-  const input = checkpoint?.state.input || { runId, startedAt: new Date().toISOString() };
-  const result = checkpoint
-    ? await runner.resume(workflow, { input }, { checkpoint })
+  const input = resume
+    ? savedCheckpoint.checkpoint.state.input
+    : {
+        runId,
+        issue: { number: issue.number, title: issue.title, html_url: issue.html_url },
+        issueText: getIssueText(issue)
+      };
+  const result = resume
+    ? await runner.resume(workflow, { input }, { checkpoint: savedCheckpoint.checkpoint })
     : await runner.run(workflow, { input });
 
-  logger.log("workflow.finished", {
-    status: result.status,
-    workflowRunId: result.id,
-    output: result.output
-  });
-  console.log(`Run ${result.status}. Log: ${logger.getLogPath()}`);
-  if (result.output) {
-    console.log(result.output);
-  }
   if (result.status !== "succeeded") {
-    process.exitCode = 1;
+    throw new Error(`Triage workflow for issue ${issue.number} ended with status ${result.status}.`);
   }
-  return result;
+  markIssueProcessed(issue.number);
+  logger.log("issue.completed", {
+    issueNumber: issue.number,
+    result: result.output
+  });
+  console.log(`Triaged issue #${issue.number}; run log: ${logger.getCommittedLogPath()}`);
 }
 
-async function runTick() {
-  const schedule = readSchedule();
-  if (!isDue(schedule)) {
-    console.log(`Not due. Next run: ${new Date(Date.parse(schedule.lastRunAt) + DAY_MS).toISOString()}`);
+async function recoverCheckpoint(model, github, shiftId) {
+  const saved = readSavedCheckpoint();
+  const issue = issueFromCheckpoint(saved);
+  if (!issue) {
     return;
   }
-
-  const scheduledFor = new Date(Date.parse(schedule.lastRunAt) + DAY_MS).toISOString();
-  console.log(`Nightly research digest is due for ${scheduledFor}.`);
-  const result = await executeRun();
-  if (result.status === "succeeded") {
-    schedule.lastRunAt = scheduledFor;
-    saveSchedule(schedule);
-    console.log(`Schedule advanced to ${schedule.lastRunAt}.`);
+  const processed = readProcessedIssues();
+  if (saved.checkpoint.phase === "finished") {
+    if (!processed.has(issue.number)) {
+      markIssueProcessed(issue.number);
+    }
+    return;
   }
+  await processIssue(issue, { model, github, shiftId, savedCheckpoint: saved });
 }
 
-async function runCrashDemo() {
-  const entryPoint = fileURLToPath(import.meta.url);
-  const child = spawn(process.execPath, [entryPoint, "run", "--crash-after-analyst"], {
-    cwd: PROJECT_ROOT,
-    env: process.env,
-    stdio: "inherit"
-  });
-  const exitCode = await new Promise((resolve, reject) => {
-    child.once("error", reject);
-    child.once("exit", (code) => resolve(code));
-  });
-  if (exitCode !== 75) {
-    throw new Error(`Crash-demo child exited with ${exitCode}; expected the simulated interruption (75).`);
+async function pollOpenIssues({ model, github, shiftId, logger }) {
+  const issues = await github.listOpenIssues();
+  const candidates = eligibleOpenIssues(issues, readProcessedIssues(), hasTriageLabel);
+  logger.log("poll.issues_found", { count: candidates.length });
+  for (const issue of candidates) {
+    await processIssue(issue, { model, github, shiftId });
   }
-  console.log("The child process stopped after the analyst checkpoint. Restarting from disk...");
-  await executeRun({ resumeOnly: true });
+  return candidates.length;
+}
+
+async function runOnce() {
+  const model = createGeminiModel();
+  const github = createGithubClient();
+  const shiftId = `manual-${new Date().toISOString().replace(/[:.]/g, "-")}`;
+  const logger = new RunLogger(shiftId);
+  await recoverCheckpoint(model, github, shiftId);
+  const count = await pollOpenIssues({ model, github, shiftId, logger });
+  logger.log("poll.completed", { count });
+}
+
+function wait(milliseconds) {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
+
+export async function runNightShift({
+  model = createGeminiModel(),
+  github = createGithubClient(),
+  stateFile = NIGHT_SHIFT_FILE,
+  now = () => new Date(),
+  sleep = wait
+} = {}) {
+  let shift = createOrResumeNightShift(readJsonState(stateFile, null), now());
+  writeJsonState(stateFile, shift);
+  const logger = new RunLogger(shift.shiftId);
+  logger.log("night_shift.started", { startedAt: shift.startedAt, endsAt: shift.endsAt });
+  await recoverCheckpoint(model, github, shift.shiftId);
+
+  while (now().getTime() < Date.parse(shift.endsAt)) {
+    if (isPollDue(shift, now())) {
+      shift = { ...shift, lastPollAt: now().toISOString() };
+      writeJsonState(stateFile, shift);
+      logger.log("poll.started", { pollAt: shift.lastPollAt });
+      try {
+        const count = await pollOpenIssues({ model, github, shiftId: shift.shiftId, logger });
+        logger.log("poll.completed", { count, pollAt: shift.lastPollAt });
+      } catch (error) {
+        logger.log("poll.failed", { error: error.message, pollAt: shift.lastPollAt });
+        console.error(`Issue poll failed; the shift will retry at its next 15-minute interval: ${error.message}`);
+      }
+      continue;
+    }
+
+    const pollAt = nextPollTime(shift).getTime() + POLL_INTERVAL_MS;
+    const remaining = Date.parse(shift.endsAt) - now().getTime();
+    await sleep(Math.max(0, Math.min(pollAt - now().getTime(), remaining)));
+  }
+
+  logger.log("night_shift.completed", { completedAt: now().toISOString() });
+  console.log(`Night shift complete. Run log: ${logger.getCommittedLogPath()}`);
 }
 
 async function main() {
   ensureDirectories();
-  if (command === "run") {
-    await executeRun({
-      crashAfterNode: args.includes("--crash-after-analyst") ? "research_analyst" : undefined
-    });
-  } else if (command === "resume") {
-    await executeRun({ resumeOnly: true });
-  } else if (command === "tick") {
-    await runTick();
-  } else if (command === "crash-demo") {
-    await runCrashDemo();
+  if (command === "run" || command === "resume") {
+    await runOnce();
+  } else if (command === "night-shift") {
+    await runNightShift();
   } else {
-    throw new Error("Usage: node src/index.mjs [run|resume|tick|crash-demo]");
+    throw new Error("Usage: node src/index.mjs [run|resume|night-shift]");
   }
 }
 
