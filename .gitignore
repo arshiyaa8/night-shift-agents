@@ -1,0 +1,8 @@
+node_modules/
+checkpoints/
+runs/
+data/
+.env
+.omega/
+.home/
+npm-debug.log*
