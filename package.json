@@ -1,0 +1,39 @@
+{
+  "name": "night-shift-agents",
+  "version": "1.0.0",
+  "description": "A crash-safe Omega agent team for nightly research triage and digest generation",
+  "type": "module",
+  "main": "src/index.mjs",
+  "scripts": {
+    "start": "node --env-file-if-exists=.env src/index.mjs run",
+    "tick": "node --env-file-if-exists=.env src/index.mjs tick",
+    "resume": "node --env-file-if-exists=.env src/index.mjs resume",
+    "demo:crash": "node --env-file-if-exists=.env src/index.mjs crash-demo",
+    "test": "node --test test/*.test.mjs",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "check": "npm test && npm run lint"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  },
+  "keywords": [
+    "omega",
+    "agent-team",
+    "crash-safe",
+    "scheduled-agent",
+    "future-agi"
+  ],
+  "license": "Apache-2.0",
+  "dependencies": {
+    "@future-agi/omega-core": "^1.5.0",
+    "@future-agi/omega-memory": "^1.5.0",
+    "@future-agi/omega-sdk": "^1.5.0"
+  },
+  "devDependencies": {
+    "eslint": "^9.20.1",
+    "eslint-plugin-sonarjs": "^3.0.2",
+    "ts-api-utils": "^2.5.0",
+    "typescript": "^5.9.3"
+  }
+}
