@@ -20,7 +20,7 @@ Set these values in `.env`:
 
 - `GITHUB_REPOSITORY`: target repository in `owner/repository` format.
 - `GITHUB_TOKEN`: fine-grained GitHub token with **Issues: read and write** permission for the target repository. The token is used to list issues, create/apply category labels, and post comments.
-- `GOOGLE_API_KEY`: Google AI Studio API key. Both agents use Gemini 2.5 Flash through Omega's `google:gemini-2.5-flash` provider. No scripted-model fallback is used.
+- `GOOGLE_API_KEY`: Google AI Studio API key. Both agents use Gemini 3.5 Flash Lite through Omega's `google:gemini-3.5-flash-lite` provider. No scripted-model fallback is used.
 
 Never commit `.env` or paste credentials into source files.
 
@@ -54,4 +54,4 @@ The runtime saves checkpoints after individual steps as well as after each compl
 
 ## Quality checks
 
-SonarCloud quality gate: [Passed](https://sonarcloud.io/project/overview?id=arshiyaa8_night-shift-agents).
+SonarCloud main-branch quality gate: [Passed](https://sonarcloud.io/project/overview?id=arshiyaa8_night-shift-agents).

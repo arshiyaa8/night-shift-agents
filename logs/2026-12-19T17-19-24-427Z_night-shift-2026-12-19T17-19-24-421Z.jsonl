@@ -1,0 +1,3 @@
+{"timestamp":"2026-12-19T17:19:24.428Z","runId":"night-shift-2026-12-19T17-19-24-421Z","event":"night_shift.started","startedAt":"2026-12-19T17:19:24.421Z","endsAt":"2026-12-19T23:19:24.421Z"}
+{"timestamp":"2026-12-19T17:19:24.435Z","runId":"night-shift-2026-12-19T17-19-24-421Z","event":"poll.started","pollAt":"2026-12-19T17:19:24.434Z"}
+{"timestamp":"2026-12-19T17:19:25.521Z","runId":"night-shift-2026-12-19T17-19-24-421Z","event":"poll.issues_found","count":11}

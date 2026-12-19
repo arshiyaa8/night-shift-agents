@@ -1,0 +1,4 @@
+{"timestamp":"2026-12-19T17:20:20.701Z","runId":"night-shift-2026-12-19T17-19-24-421Z","event":"night_shift.started","startedAt":"2026-12-19T17:19:24.421Z","endsAt":"2026-12-19T23:19:24.421Z"}
+{"timestamp":"2026-12-19T17:49:24.440Z","runId":"night-shift-2026-12-19T17-19-24-421Z","event":"poll.started","pollAt":"2026-12-19T17:49:24.435Z"}
+{"timestamp":"2026-12-19T17:49:25.254Z","runId":"night-shift-2026-12-19T17-19-24-421Z","event":"poll.issues_found","count":7}
+{"timestamp":"2026-12-19T17:49:54.621Z","runId":"night-shift-2026-12-19T17-19-24-421Z","event":"poll.failed","error":"Triage workflow for issue 23 ended with status failed.","pollAt":"2026-12-19T17:49:24.435Z"}
