@@ -1,0 +1,7 @@
+{"timestamp":"2026-12-18T18:19:28.091Z","runId":"night-shift-2026-12-18T17-34-35-691Z","event":"night_shift.started","startedAt":"2026-12-18T17:34:35.691Z","endsAt":"2026-12-18T23:34:35.691Z"}
+{"timestamp":"2026-12-18T18:19:40.545Z","runId":"night-shift-2026-12-18T17-34-35-691Z","event":"poll.started","pollAt":"2026-12-18T18:19:40.541Z"}
+{"timestamp":"2026-12-18T18:19:41.238Z","runId":"night-shift-2026-12-18T17-34-35-691Z","event":"poll.issues_found","count":3}
+{"timestamp":"2026-12-18T18:20:28.320Z","runId":"night-shift-2026-12-18T17-34-35-691Z","event":"poll.completed","count":3,"pollAt":"2026-12-18T18:19:40.541Z"}
+{"timestamp":"2026-12-18T18:49:40.550Z","runId":"night-shift-2026-12-18T17-34-35-691Z","event":"poll.started","pollAt":"2026-12-18T18:49:40.544Z"}
+{"timestamp":"2026-12-18T18:49:41.346Z","runId":"night-shift-2026-12-18T17-34-35-691Z","event":"poll.issues_found","count":3}
+{"timestamp":"2026-12-18T18:50:09.193Z","runId":"night-shift-2026-12-18T17-34-35-691Z","event":"poll.completed","count":3,"pollAt":"2026-12-18T18:49:40.544Z"}

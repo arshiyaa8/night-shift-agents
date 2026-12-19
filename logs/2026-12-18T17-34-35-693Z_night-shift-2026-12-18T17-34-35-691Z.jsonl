@@ -1,0 +1,7 @@
+{"timestamp":"2026-12-18T17:34:35.693Z","runId":"night-shift-2026-12-18T17-34-35-691Z","event":"night_shift.started","startedAt":"2026-12-18T17:34:35.691Z","endsAt":"2026-12-18T23:34:35.691Z"}
+{"timestamp":"2026-12-18T17:34:35.695Z","runId":"night-shift-2026-12-18T17-34-35-691Z","event":"poll.started","pollAt":"2026-12-18T17:34:35.695Z"}
+{"timestamp":"2026-12-18T17:34:36.586Z","runId":"night-shift-2026-12-18T17-34-35-691Z","event":"poll.issues_found","count":4}
+{"timestamp":"2026-12-18T17:34:37.273Z","runId":"night-shift-2026-12-18T17-34-35-691Z","event":"poll.failed","error":"Triage workflow for issue 2 ended with status failed.","pollAt":"2026-12-18T17:34:35.695Z"}
+{"timestamp":"2026-12-18T18:04:35.703Z","runId":"night-shift-2026-12-18T17-34-35-691Z","event":"poll.started","pollAt":"2026-12-18T18:04:35.698Z"}
+{"timestamp":"2026-12-18T18:04:36.838Z","runId":"night-shift-2026-12-18T17-34-35-691Z","event":"poll.issues_found","count":4}
+{"timestamp":"2026-12-18T18:04:37.475Z","runId":"night-shift-2026-12-18T17-34-35-691Z","event":"poll.failed","error":"Triage workflow for issue 2 ended with status failed.","pollAt":"2026-12-18T18:04:35.698Z"}
