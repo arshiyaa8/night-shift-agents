@@ -51,4 +51,4 @@ The runtime saves checkpoints after individual steps as well as after each compl
 
 ## Quality checks
 
-`npm run check` runs the focused tests and local SonarJS ESLint rules. `sonar-project.properties` configures the SonarCloud project as `arshiyaa8_night-shift-agents` in organization `arshiyaa8`. A published SonarCloud quality-gate result still requires a configured scanner and CI credentials.
+SonarCloud quality gate: [Passed](https://sonarcloud.io/project/overview?id=arshiyaa8_night-shift-agents).

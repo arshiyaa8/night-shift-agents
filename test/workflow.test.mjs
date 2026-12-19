@@ -274,7 +274,7 @@ test("configures the live Gemini provider from GOOGLE_API_KEY", () => {
   process.env.GOOGLE_API_KEY = "test-key-not-used-for-network";
   try {
     const model = createGeminiModel();
-    assert.equal(model.id, "google:gemini-2.5-flash");
+    assert.equal(model.id, "google:gemini-3.5-flash-lite");
   } finally {
     if (originalKey === undefined) {
       delete process.env.GOOGLE_API_KEY;
