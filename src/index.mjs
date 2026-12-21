@@ -11,9 +11,10 @@ import { createGithubClient, hasTriageLabel } from "./github.mjs";
 import { createGeminiModel } from "./models.mjs";
 import { readSavedCheckpoint } from "./checkpoint.mjs";
 import { RunLogger } from "./logger.mjs";
-import { ensureDirectories } from "./config.mjs";
+import { ensureDirectories, LOGS_DIR } from "./config.mjs";
 import { NIGHT_SHIFT_FILE, markIssueProcessed, readJsonState, readProcessedIssues, writeJsonState } from "./state.mjs";
 import { createIssueWorkflow, createRunner } from "./workflow.mjs";
+import { generateMorningReport } from "./report.mjs";
 
 const command = process.argv[2] || "run";
 
@@ -151,17 +152,25 @@ export async function runNightShift({
   }
 
   logger.log("night_shift.completed", { completedAt: now().toISOString() });
+  const report = generateMorningReport({ logsDir: LOGS_DIR, shiftId: shift.shiftId });
+  console.log(`Morning report written to ${report.outputPath}`);
   console.log(`Night shift complete. Run log: ${logger.getCommittedLogPath()}`);
 }
 
 async function main() {
   ensureDirectories();
-  if (command === "run" || command === "resume") {
+  if (command === "report") {
+    const report = generateMorningReport({
+      logsDir: LOGS_DIR,
+      shiftId: process.argv[3]
+    });
+    console.log(`Morning report written to ${report.outputPath}`);
+  } else if (command === "run" || command === "resume") {
     await runOnce();
   } else if (command === "night-shift") {
     await runNightShift();
   } else {
-    throw new Error("Usage: node src/index.mjs [run|resume|night-shift]");
+    throw new Error("Usage: node src/index.mjs [run|resume|night-shift|report [shift-id]]");
   }
 }
 

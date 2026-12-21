@@ -30,6 +30,8 @@ Never commit `.env` or paste credentials into source files.
 npm start             # Poll once and triage all new open issues found
 npm run resume        # Resume an interrupted issue, then poll once
 npm run night-shift   # Run a six-hour shift, polling every 15 minutes
+npm run report        # Generate a report from the latest completed shift logs
+npm run report -- night-shift-<shift-id> # Generate a report for a specific shift
 npm test              # Run unit, checkpoint, and GitHub API mock tests
 npm run lint          # ESLint with SonarJS rules
 npm run check         # Tests and lint
@@ -45,6 +47,7 @@ The GitHub API requires network access and a token with write permission. If an 
 - Runtime state: `data/` (ignored by Git).
 - Timestamped JSONL run logs: `runs/`.
 - A byte-for-byte copy of each run log: `logs/`. This folder is Git-tracked by design; review issue-related log contents before committing generated logs.
+- Markdown morning reports: `reports/`. A report is generated automatically when a night shift completes; `npm run report` can regenerate one from existing logs without rerunning issue triage.
 - If an issue was interrupted, restart with `npm run resume` or `npm run night-shift`. The run log records `stopped at <time>, resumed from issue N`.
 
 The runtime saves checkpoints after individual steps as well as after each completed issue, so a restart can continue mid-issue. Applying an existing label is safe to repeat; the comment marker makes posting the explanatory comment idempotent.

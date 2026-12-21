@@ -8,6 +8,7 @@
     "start": "node --env-file-if-exists=.env src/index.mjs run",
     "resume": "node --env-file-if-exists=.env src/index.mjs resume",
     "night-shift": "node --env-file-if-exists=.env src/index.mjs night-shift",
+    "report": "node src/index.mjs report",
     "test": "node --test test/*.test.mjs",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
